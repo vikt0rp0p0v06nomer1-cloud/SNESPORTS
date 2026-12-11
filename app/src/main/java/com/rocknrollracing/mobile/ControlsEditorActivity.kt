@@ -65,7 +65,7 @@ class ControlsEditorActivity : Activity() {
         fun defaultItems() = mutableListOf(
             ControlItem("up","Вверх",.115f,.57f), ControlItem("down","Вниз",.115f,.84f),
             ControlItem("left","Влево",.065f,.705f), ControlItem("right","Вправо",.165f,.705f),
-            ControlItem("L","L • руль",.08f,.13f), ControlItem("R","R • руль",.92f,.13f),
+            ControlItem("L","Поворот влево",.08f,.13f), ControlItem("R","Поворот вправо",.92f,.13f),
             ControlItem("B","B • газ",.91f,.82f), ControlItem("A","A • огонь",.84f,.67f),
             ControlItem("X","X • нитро",.91f,.51f), ControlItem("START","START • пауза",.57f,.91f)
         )
