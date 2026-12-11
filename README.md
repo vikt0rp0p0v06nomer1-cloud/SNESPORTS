@@ -1,23 +1,22 @@
 # Rock 'N Roll Racing Mobile
 
-A single-game Android port/launcher for **Rock 'N Roll Racing (SNES)**, using a dedicated SNES emulator core.
+A dedicated Android launcher and SNES frontend for **Rock 'N Roll Racing**.
 
-## Scope
-- One game only: Rock 'N Roll Racing.
-- Landscape, fullscreen, SOCOM-style launcher and in-game touch editor.
-- One-player and two-player modes.
-- Two-player local split-screen (the SNES game's native two-player mode).
-- Multiplayer transport targets: Bluetooth and Wi-Fi. These require synchronized emulator input/state; they are separate from the game's native split-screen mode.
-- Touch layout: L/R steering, D-pad, B throttle, A fire, X nitro, Start pause.
-- User selects their own legally obtained .sfc/.smc ROM. No game ROM is distributed.
+## Implemented
+- Android landscape/fullscreen launcher.
+- User-selected .sfc / .smc ROM; no game ROM is included.
+- Snes9x Libretro core is downloaded by the APK workflow for arm64-v8a and armeabi-v7a.
+- LibretroDroid frontend with OpenGL rendering, audio, save directory, and sharp pixel scaling.
+- On-screen multi-touch controls: D-pad, L/R, B, A, X, Start.
+- Drag-and-drop control editor with per-control size and opacity settings.
+- Pause dialog and persistent ROM selection.
 
-## Emulator
-The Android frontend will use a Snes9x-compatible Libretro core. The app will bundle the emulator core and frontend code only; it will not bundle game data.
-
-## Multiplayer notes
-- 1P: one local player.
-- 2P split-screen: both SNES controllers on the same device.
-- Bluetooth/Wi-Fi: planned peer-to-peer input synchronization. This requires testing latency, disconnect recovery, and deterministic frame pacing before being marked complete.
+## Multiplayer status
+- The Snes9x core supports the game's native two-controller mode. The current touch overlay is connected to controller port 1 only; a complete second on-screen controller is still being built.
+- Bluetooth and Wi-Fi play require a peer input-sync layer and device-to-device testing. They are not implemented yet and are not advertised as working.
 
 ## Build
-Android APK builds are produced by GitHub Actions.
+GitHub Actions downloads the official Snes9x Android core binaries and packages them into the APK for arm64-v8a and armeabi-v7a. The game ROM remains user-provided.
+
+## Legal
+This repository does not distribute Rock 'N Roll Racing ROM data. Users must provide their own ROM. The Android frontend and Snes9x core are third-party components; their upstream licenses and notices must be retained with redistributed builds.
