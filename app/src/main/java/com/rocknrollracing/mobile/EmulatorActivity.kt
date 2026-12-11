@@ -41,8 +41,16 @@ class EmulatorActivity : AppCompatActivity() {
             return
         }
         val saveDir = File(filesDir, "saves").apply { mkdirs() }
+        // LibretroDroid loads the core with dlopen(), so it needs the absolute
+        // path to the ABI-specific native library installed by Android.
+        val coreFile = File(applicationInfo.nativeLibraryDir, "libsnes9x_libretro_android.so")
+        if (!coreFile.isFile || !coreFile.canRead()) {
+            Toast.makeText(this, "Ядро Snes9x не найдено: ${coreFile.absolutePath}", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         val data = GLRetroViewData(this).apply {
-            coreFilePath = "libsnes9x_libretro_android.so"
+            coreFilePath = coreFile.absolutePath
             gameFilePath = romFile.absolutePath
             systemDirectory = filesDir.absolutePath
             savesDirectory = saveDir.absolutePath
@@ -51,10 +59,16 @@ class EmulatorActivity : AppCompatActivity() {
             preferLowLatencyAudio = true
             skipDuplicateFrames = true
         }
-        retroView = GLRetroView(this, data).apply {
-            setResizeMode(com.swordfish.libretrodroid.AspectRatioGLSurfaceView.RESIZE_MODE_FILL)
+        try {
+            retroView = GLRetroView(this, data).apply {
+                setResizeMode(com.swordfish.libretrodroid.AspectRatioGLSurfaceView.RESIZE_MODE_FILL)
+            }
+            lifecycle.addObserver(retroView)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Не удалось запустить эмулятор: ${e.javaClass.simpleName}: ${e.message}", Toast.LENGTH_LONG).show()
+            finish()
+            return
         }
-        lifecycle.addObserver(retroView)
 
         val root = FrameLayout(this)
         root.addView(retroView, FrameLayout.LayoutParams(-1, -1))
