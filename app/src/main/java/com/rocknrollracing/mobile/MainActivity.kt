@@ -4,6 +4,8 @@ import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
+import android.net.wifi.WifiManager
+import java.net.InetAddress
 import android.view.View
 import android.view.Gravity
 import android.widget.Button
@@ -61,8 +63,21 @@ class MainActivity : Activity() {
     private fun showWifiOptions() {
         AlertDialog.Builder(this).setTitle("Игра по Wi-Fi")
             .setItems(arrayOf("Создать матч", "Подключиться по IP")) { _, which ->
-                if (which == 0) launchGame("host", null) else askHostAddress()
+                if (which == 0) {
+                    val ip = localWifiIp()
+                    AlertDialog.Builder(this).setTitle("Создание Wi-Fi матча")
+                        .setMessage("Сообщи сопернику IP-адрес: $ip\\nОба устройства должны быть в одной Wi-Fi сети и использовать одинаковый ROM.")
+                        .setPositiveButton("Запустить") { _, _ -> launchGame("host", null) }
+                        .setNegativeButton("Отмена", null).show()
+                } else askHostAddress()
             }.setNegativeButton("Отмена", null).show()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun localWifiIp(): String {
+        val wifi = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
+        val raw = wifi.connectionInfo.ipAddress
+        return if (raw == 0) "IP не определён" else listOf(raw and 255, raw shr 8 and 255, raw shr 16 and 255, raw shr 24 and 255).joinToString(".")
     }
 
     private fun askHostAddress() {
