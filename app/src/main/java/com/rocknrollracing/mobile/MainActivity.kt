@@ -63,6 +63,7 @@ class MainActivity : Activity() {
         root.addView(action("PLAYER MODE: 2 PLAYERS") {
             Toast.makeText(this, "Local split-screen and network modes are being integrated.", Toast.LENGTH_SHORT).show()
         })
+        root.addView(action("НАСТРОИТЬ УПРАВЛЕНИЕ") { startActivity(Intent(this, ControlsEditorActivity::class.java)) })
         root.addView(action("PLAY") {
             Toast.makeText(this, "SNES runtime is not connected yet.", Toast.LENGTH_LONG).show()
         })
