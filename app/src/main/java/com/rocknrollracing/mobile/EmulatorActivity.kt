@@ -8,6 +8,9 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.Toast
+import android.util.Log
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.swordfish.libretrodroid.GLRetroView
@@ -57,7 +60,8 @@ class EmulatorActivity : AppCompatActivity() {
             gameFilePath = romFile.absolutePath
             systemDirectory = filesDir.absolutePath
             savesDirectory = saveDir.absolutePath
-            shader = ShaderConfig.Sharp
+            // Use the safest built-in shader for first launch on mobile GPUs.
+            shader = ShaderConfig.Default
             rumbleEventsEnabled = true
             preferLowLatencyAudio = true
             skipDuplicateFrames = true
@@ -66,7 +70,6 @@ class EmulatorActivity : AppCompatActivity() {
             retroView = GLRetroView(this, data).apply {
                 setResizeMode(com.swordfish.libretrodroid.AspectRatioGLSurfaceView.RESIZE_MODE_FILL)
             }
-            lifecycle.addObserver(retroView)
         } catch (e: Exception) {
             Toast.makeText(this, "Не удалось запустить эмулятор: ${e.javaClass.simpleName}: ${e.message}", Toast.LENGTH_LONG).show()
             finish()
@@ -105,6 +108,22 @@ class EmulatorActivity : AppCompatActivity() {
             touchViews.add(controls)
         }
         setContentView(root)
+        // Attach the GL surface before initializing the native frontend.
+        lifecycle.addObserver(retroView)
+        lifecycleScope.launch {
+            retroView.getGLRetroErrors().collect { code ->
+                val message = when (code) {
+                    GLRetroView.ERROR_LOAD_LIBRARY -> "Не удалось загрузить ядро Snes9x. Проверь ABI и файл ядра."
+                    GLRetroView.ERROR_LOAD_GAME -> "Ядро запустилось, но не смогло загрузить ROM. Проверь файл ROM."
+                    GLRetroView.ERROR_GL_NOT_COMPATIBLE -> "Видеодрайвер не поддерживает нужный режим OpenGL ES."
+                    GLRetroView.ERROR_SERIALIZATION -> "Ошибка подсистемы сохранений."
+                    GLRetroView.ERROR_CHEAT -> "Ошибка подсистемы читов."
+                    else -> "Ошибка эмулятора (код $code)."
+                }
+                Log.e("RNR-Emulator", message)
+                Toast.makeText(this@EmulatorActivity, message, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
 
