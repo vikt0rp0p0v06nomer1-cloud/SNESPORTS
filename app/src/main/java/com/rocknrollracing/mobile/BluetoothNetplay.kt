@@ -34,9 +34,11 @@ class BluetoothNetplay(
                 val adapter = BluetoothAdapter.getDefaultAdapter() ?: error("Bluetooth недоступен")
                 val connected = if (host) {
                     post("Ожидание Bluetooth-соперника")
-                    val server: BluetoothServerSocket = adapter.listenUsingRfcommWithServiceRecord(SERVICE_NAME, SERVICE_ID)
+                    val server = adapter.listenUsingRfcommWithServiceRecord(SERVICE_NAME, SERVICE_ID)
+                    serverSocket = server
                     val client = server.accept()
                     server.close()
+                    serverSocket = null
                     client
                 } else {
                     post("Подключение по Bluetooth")
@@ -70,7 +72,8 @@ class BluetoothNetplay(
 
     override fun close() {
         running.set(false)
+        try { serverSocket?.close() } catch (_: Exception) {}
         try { socket?.close() } catch (_: Exception) {}
-        socket = null; output = null
+        serverSocket = null; socket = null; output = null
     }
 }
