@@ -1,6 +1,10 @@
 package com.rocknrollracing.mobile
 
 import android.app.Activity
+import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
@@ -17,6 +21,7 @@ import androidx.appcompat.app.AlertDialog
 
 class MainActivity : Activity() {
     private val pickRom = 101
+    private val requestBt = 202
     private var romUri: Uri? = null
     private var players = 1
 
@@ -55,6 +60,7 @@ class MainActivity : Activity() {
             showLauncher()
         })
         root.addView(action("ИГРА ПО WI-FI") { showWifiOptions() })
+        root.addView(action("ИГРА ПО BLUETOOTH") { showBluetoothOptions() })
         root.addView(action("НАСТРОИТЬ УПРАВЛЕНИЕ") { startActivity(Intent(this, ControlsEditorActivity::class.java)) })
         root.addView(action("ИГРАТЬ") { launchGame(null, null) })
         setContentView(root)
