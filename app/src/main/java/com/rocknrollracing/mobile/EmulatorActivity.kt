@@ -2,6 +2,7 @@ package com.rocknrollracing.mobile
 
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -13,6 +14,7 @@ import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
 import java.io.File
+import java.util.zip.ZipFile
 
 class EmulatorActivity : AppCompatActivity() {
     private lateinit var retroView: GLRetroView
@@ -41,11 +43,12 @@ class EmulatorActivity : AppCompatActivity() {
             return
         }
         val saveDir = File(filesDir, "saves").apply { mkdirs() }
-        // LibretroDroid loads the core with dlopen(), so it needs the absolute
-        // path to the ABI-specific native library installed by Android.
-        val coreFile = File(applicationInfo.nativeLibraryDir, "libsnes9x_libretro_android.so")
-        if (!coreFile.isFile || !coreFile.canRead()) {
-            Toast.makeText(this, "Ядро Snes9x не найдено: ${coreFile.absolutePath}", Toast.LENGTH_LONG).show()
+        // LibretroDroid uses dlopen(). Android may keep JNI libraries inside
+        // the APK instead of extracting them, so resolve/extract the ABI copy.
+        val coreFile = try {
+            resolveSnes9xCore()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Не удалось подготовить ядро Snes9x: ${e.message}", Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -102,6 +105,30 @@ class EmulatorActivity : AppCompatActivity() {
             touchViews.add(controls)
         }
         setContentView(root)
+    }
+
+
+    private fun resolveSnes9xCore(): File {
+        val fileName = "libsnes9x_libretro_android.so"
+        val installed = File(applicationInfo.nativeLibraryDir, fileName)
+        if (installed.isFile && installed.canRead() && installed.length() > 0L) return installed
+
+        val coreDir = File(filesDir, "cores").apply { mkdirs() }
+        val target = File(coreDir, fileName)
+        val apk = File(applicationInfo.sourceDir)
+        ZipFile(apk).use { zip ->
+            val entry = Build.SUPPORTED_ABIS.asSequence()
+                .map { "lib/$it/$fileName" }
+                .mapNotNull { path -> zip.getEntry(path) }
+                .firstOrNull()
+                ?: throw IllegalStateException("В APK отсутствует $fileName для ABI: ${Build.SUPPORTED_ABIS.joinToString()}")
+            zip.getInputStream(entry).use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        check(target.isFile && target.length() > 0L) { "Файл ядра пустой или не скопирован" }
+        target.setReadable(true, true)
+        return target
     }
 
     private fun sendRetroButton(port: Int, retroId: Int, pressed: Boolean) {
