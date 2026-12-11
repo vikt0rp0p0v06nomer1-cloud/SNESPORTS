@@ -18,6 +18,7 @@ class EmulatorActivity : AppCompatActivity() {
     private lateinit var retroView: GLRetroView
     private val touchViews = mutableListOf<TouchControlsView>()
     private var lan: LanNetplay? = null
+    private var bluetooth: BluetoothNetplay? = null
     private var localPort = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,8 +58,15 @@ class EmulatorActivity : AppCompatActivity() {
             }.also { it.start() }
         }
 
+        if (role == "bt_host" || role == "bt_client") {
+            if (role == "bt_client") localPort = 1
+            bluetooth = BluetoothNetplay(role == "bt_host", intent.getStringExtra("bt_address"), ::applyRemoteInput) {
+                Toast.makeText(this, it, Toast.LENGTH_SHORT).show()
+            }.also { it.start() }
+        }
+
         val twoPlayers = getSharedPreferences("rnr", MODE_PRIVATE).getInt("players", 1) == 2
-        if (role == "host" || role == "client" || twoPlayers) {
+        if (role == "host" || role == "client" || role == "bt_host" || role == "bt_client" || twoPlayers) {
             val half = resources.displayMetrics.widthPixels / 2
             val left = TouchControlsView(this, 0, ::sendRetroButton)
             val right = TouchControlsView(this, 1, ::sendRetroButton)
@@ -74,7 +82,7 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     private fun sendRetroButton(port: Int, retroId: Int, pressed: Boolean) {
-        if (lan != null) {
+        if (bluetooth != null) {\n            if (port != localPort) return\n            bluetooth?.send(retroId, pressed)\n            applyRemoteInput(localPort, retroId, pressed)\n        } else if (lan != null) {
             if (port != localPort) return
             lan?.send(retroId, pressed)
             applyRemoteInput(localPort, retroId, pressed)
@@ -113,7 +121,7 @@ class EmulatorActivity : AppCompatActivity() {
 
     override fun onPause() {
         touchViews.forEach { it.releaseAll() }
-        lan?.close(); lan = null
+        lan?.close(); lan = null\n        bluetooth?.close(); bluetooth = null
         super.onPause()
     }
 
