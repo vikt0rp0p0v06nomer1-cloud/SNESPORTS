@@ -82,7 +82,8 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     private fun sendRetroButton(port: Int, retroId: Int, pressed: Boolean) {
-        if (bluetooth != null) {\n            if (port != localPort) return\n            bluetooth?.send(retroId, pressed)\n            applyRemoteInput(localPort, retroId, pressed)\n        } else if (lan != null) {
+        if (bluetooth != null) {
+            if (port != localPort) return\n            bluetooth?.send(retroId, pressed)\n            applyRemoteInput(localPort, retroId, pressed)\n        } else if (lan != null) {
             if (port != localPort) return
             lan?.send(retroId, pressed)
             applyRemoteInput(localPort, retroId, pressed)
@@ -121,7 +122,8 @@ class EmulatorActivity : AppCompatActivity() {
 
     override fun onPause() {
         touchViews.forEach { it.releaseAll() }
-        lan?.close(); lan = null\n        bluetooth?.close(); bluetooth = null
+        lan?.close(); lan = null
+        bluetooth?.close(); bluetooth = null
         super.onPause()
     }
 
