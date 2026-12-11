@@ -1,22 +1,25 @@
 # Rock 'N Roll Racing Mobile
 
-A dedicated Android launcher and SNES frontend for **Rock 'N Roll Racing**.
+Dedicated Android launcher and SNES frontend for Rock 'N Roll Racing.
 
-## Implemented
-- Android landscape/fullscreen launcher.
-- User-selected .sfc / .smc ROM; no game ROM is included.
-- Snes9x Libretro core is downloaded by the APK workflow for arm64-v8a and armeabi-v7a.
-- LibretroDroid frontend with OpenGL rendering, audio, save directory, and sharp pixel scaling.
-- On-screen multi-touch controls: D-pad, L/R, B, A, X, Start.
-- Drag-and-drop control editor with per-control size and opacity settings.
-- Pause dialog and persistent ROM selection.
+## Included in the current build
+- Landscape, immersive Android launcher.
+- User selects their own `.sfc` / `.smc` ROM; no copyrighted ROM is bundled.
+- Snes9x Libretro core for arm64-v8a and armeabi-v7a is downloaded during CI build.
+- LibretroDroid OpenGL frontend, sound, save directory and sharp scaling.
+- Multi-touch overlay with D-pad, L/R steering, B gas, A fire, X nitro and Start.
+- Drag-and-drop control editor with per-button size and opacity.
+- Local two-player layout routes touch input to separate SNES controller ports.
+- Wi-Fi host/join input relay and Bluetooth RFCOMM host/join input relay.
 
-## Multiplayer status
-- The Snes9x core supports the game's native two-controller mode. The current touch overlay is connected to controller port 1 only; a complete second on-screen controller is still being built.
-- Bluetooth and Wi-Fi play require a peer input-sync layer and device-to-device testing. They are not implemented yet and are not advertised as working.
+## Multiplayer setup
+- Local 2P uses the game's native two-controller mode; select the two-player mode in the launcher.
+- Wi-Fi: both devices must be on the same LAN and load the exact same ROM. Host creates a match and shares the shown IP; client enters that IP.
+- Bluetooth: pair both Android devices in system Bluetooth settings first. Host starts a server; client selects the paired host device.
+- Network play relays controller events. It is not rollback netcode; latency and compatibility need testing on actual devices and may depend on the network and matching ROM revision.
 
 ## Build
-GitHub Actions downloads the official Snes9x Android core binaries and packages them into the APK for arm64-v8a and armeabi-v7a. The game ROM remains user-provided.
+GitHub Actions downloads the Snes9x Android core for both supported ABIs and packages the APK. Build artifacts are attached to each successful Actions run.
 
 ## Legal
-This repository does not distribute Rock 'N Roll Racing ROM data. Users must provide their own ROM. The Android frontend and Snes9x core are third-party components; their upstream licenses and notices must be retained with redistributed builds.
+No game ROM is distributed. Users must supply a legally obtained ROM. Keep upstream notices and licenses for LibretroDroid and Snes9x with redistributed builds.
