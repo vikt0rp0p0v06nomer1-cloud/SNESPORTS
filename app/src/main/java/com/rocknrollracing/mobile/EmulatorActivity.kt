@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
+import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -15,7 +16,7 @@ import java.io.File
 
 class EmulatorActivity : AppCompatActivity() {
     private lateinit var retroView: GLRetroView
-    private lateinit var touchView: TouchControlsView
+    private val touchViews = mutableListOf<TouchControlsView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,24 +55,36 @@ class EmulatorActivity : AppCompatActivity() {
 
         val root = FrameLayout(this)
         root.addView(retroView, FrameLayout.LayoutParams(-1, -1))
-        touchView = TouchControlsView(this) { port, retroId, pressed ->
-            val key = when (retroId) {
-                0 -> KeyEvent.KEYCODE_BUTTON_A       // RetroPad B (A/B are inverted by frontend)
-                8 -> KeyEvent.KEYCODE_BUTTON_B       // RetroPad A
-                9 -> KeyEvent.KEYCODE_BUTTON_Y       // RetroPad X
-                3 -> KeyEvent.KEYCODE_BUTTON_START
-                4 -> KeyEvent.KEYCODE_DPAD_UP
-                5 -> KeyEvent.KEYCODE_DPAD_DOWN
-                6 -> KeyEvent.KEYCODE_DPAD_LEFT
-                7 -> KeyEvent.KEYCODE_DPAD_RIGHT
-                10 -> KeyEvent.KEYCODE_BUTTON_L1
-                11 -> KeyEvent.KEYCODE_BUTTON_R1
-                else -> return@TouchControlsView
-            }
-            retroView.sendKeyEvent(if (pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, key, port)
+        val twoPlayers = getSharedPreferences("rnr", MODE_PRIVATE).getInt("players", 1) == 2
+        if (twoPlayers) {
+            val left = TouchControlsView(this, 0, ::sendRetroButton)
+            val right = TouchControlsView(this, 1, ::sendRetroButton)
+            root.addView(left, FrameLayout.LayoutParams(0, -1, Gravity.START).apply { width = resources.displayMetrics.widthPixels / 2 })
+            root.addView(right, FrameLayout.LayoutParams(resources.displayMetrics.widthPixels / 2, -1, Gravity.END))
+            touchViews.add(left); touchViews.add(right)
+        } else {
+            val controls = TouchControlsView(this, 0, ::sendRetroButton)
+            root.addView(controls, FrameLayout.LayoutParams(-1, -1))
+            touchViews.add(controls)
         }
-        root.addView(touchView, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+    }
+
+    private fun sendRetroButton(port: Int, retroId: Int, pressed: Boolean) {
+        val key = when (retroId) {
+            0 -> KeyEvent.KEYCODE_BUTTON_A
+            8 -> KeyEvent.KEYCODE_BUTTON_B
+            9 -> KeyEvent.KEYCODE_BUTTON_Y
+            3 -> KeyEvent.KEYCODE_BUTTON_START
+            4 -> KeyEvent.KEYCODE_DPAD_UP
+            5 -> KeyEvent.KEYCODE_DPAD_DOWN
+            6 -> KeyEvent.KEYCODE_DPAD_LEFT
+            7 -> KeyEvent.KEYCODE_DPAD_RIGHT
+            10 -> KeyEvent.KEYCODE_BUTTON_L1
+            11 -> KeyEvent.KEYCODE_BUTTON_R1
+            else -> return
+        }
+        retroView.sendKeyEvent(if (pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, key, port)
     }
 
     private fun copyRomToPrivateStorage(uri: Uri): File {
@@ -88,7 +101,7 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        if (::touchView.isInitialized) touchView.releaseAll()
+        touchViews.forEach { it.releaseAll() }
         super.onPause()
     }
 
