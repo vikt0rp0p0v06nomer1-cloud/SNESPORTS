@@ -23,6 +23,7 @@ class BluetoothNetplay(
     }
     private val running = AtomicBoolean(false)
     @Volatile private var socket: BluetoothSocket? = null
+    @Volatile private var serverSocket: BluetoothServerSocket? = null
     @Volatile private var output: DataOutputStream? = null
     private val remotePort = if (host) 1 else 0
 
@@ -40,7 +41,7 @@ class BluetoothNetplay(
                 } else {
                     post("Подключение по Bluetooth")
                     val device = adapter.getRemoteDevice(remoteAddress ?: error("Не выбран телефон"))
-                    device.createRfcommSocketToServiceRecord(SERVICE_ID).also { it.connect() }
+                    device.createRfcommSocketToServiceRecord(SERVICE_ID).also { socket = it; it.connect() }
                 }
                 socket = connected
                 output = DataOutputStream(connected.outputStream)
