@@ -7,14 +7,12 @@ import android.view.View
 import kotlin.math.hypot
 
 /**
- * Transparent gameplay overlay. Attach above the emulator surface and forward
- * emitted Libretro joypad IDs to the core's input callback.
- *
- * SNES/libretro joypad IDs: B=0, Y=1, Select=2, Start=3,
- * Up/Down/Left/Right=4..7, A=8, X=9, L=10, R=11.
+ * Transparent multi-touch SNES overlay. The port parameter selects controller 1 or 2.
+ * RetroPad IDs: B=0, Y=1, Select=2, Start=3, directions=4..7, A=8, X=9, L=10, R=11.
  */
 class TouchControlsView(
     context: Context,
+    private val port: Int = 0,
     private val onButton: (port: Int, libretroId: Int, pressed: Boolean) -> Unit
 ) : View(context) {
     private val controls = ControlsEditorActivity.loadItems(context)
@@ -24,7 +22,8 @@ class TouchControlsView(
     private val ids = mapOf(
         "B" to 0, "A" to 8, "X" to 9, "START" to 3,
         "up" to 4, "down" to 5, "left" to 6, "right" to 7,
-        "L" to 10, "R" to 11
+        // In this racing layout L/R are dedicated steering buttons.
+        "L" to 6, "R" to 7
     )
 
     init { isClickable = true }
@@ -39,8 +38,7 @@ class TouchControlsView(
             val y = item.y * height
             val r = radius(item)
             val pressed = active.values.any { it.first == item.id }
-            val alpha = (item.alpha * 255).toInt().coerceIn(0,255)
-            paint.alpha = alpha
+            paint.alpha = (item.alpha * 255).toInt().coerceIn(0,255)
             paint.style = Paint.Style.FILL
             paint.shader = RadialGradient(
                 x-r*.28f, y-r*.32f, r*1.55f,
@@ -66,7 +64,7 @@ class TouchControlsView(
             paint.textSize = (if(item.id=="START") 11f else 22f)*density
             val glyph = when(item.id) {
                 "up"->"▲"; "down"->"▼"; "left"->"◀"; "right"->"▶"
-                else->item.id
+                "L"->"◀"; "R"->"▶"; else->item.id
             }
             canvas.drawText(glyph,x,y+paint.textSize*.34f,paint)
             paint.alpha = 255
@@ -83,13 +81,12 @@ class TouchControlsView(
         val item=hit(x,y) ?: return
         val button=ids[item.id] ?: return
         active[pointerId]=item.id to button
-        onButton(0,button,true)
+        onButton(port,button,true)
     }
 
     private fun release(pointerId: Int) {
         val pressed=active.remove(pointerId) ?: return
-        // Keep a button held while another finger still owns the same control.
-        if(active.values.none { it.second == pressed.second }) onButton(0,pressed.second,false)
+        if(active.values.none { it.second == pressed.second }) onButton(port,pressed.second,false)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -100,9 +97,7 @@ class TouchControlsView(
                 press(event.getPointerId(i),event.getX(i),event.getY(i))
             }
             MotionEvent.ACTION_POINTER_UP -> release(event.getPointerId(event.actionIndex))
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                active.keys.toList().forEach(::release)
-            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> active.keys.toList().forEach(::release)
         }
         invalidate()
         return true
