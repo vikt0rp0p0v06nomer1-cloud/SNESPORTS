@@ -1,0 +1,104 @@
+package com.rocknrollracing.mobile
+
+import android.net.Uri
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.GLRetroViewData
+import com.swordfish.libretrodroid.ShaderConfig
+import java.io.File
+
+class EmulatorActivity : AppCompatActivity() {
+    private lateinit var retroView: GLRetroView
+    private lateinit var touchView: TouchControlsView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+
+        val uri = intent.data ?: intent.getStringExtra("rom_uri")?.let(Uri::parse)
+        if (uri == null) {
+            Toast.makeText(this, "Сначала выбери ROM", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+
+        val romFile = try { copyRomToPrivateStorage(uri) } catch (e: Exception) {
+            Toast.makeText(this, "Не удалось открыть ROM: ${e.message}", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+        val saveDir = File(filesDir, "saves").apply { mkdirs() }
+        val data = GLRetroViewData(this).apply {
+            coreFilePath = "libsnes9x_libretro_android.so"
+            gameFilePath = romFile.absolutePath
+            systemDirectory = filesDir.absolutePath
+            savesDirectory = saveDir.absolutePath
+            shader = ShaderConfig.Sharp
+            rumbleEventsEnabled = true
+            preferLowLatencyAudio = true
+            skipDuplicateFrames = true
+        }
+
+        retroView = GLRetroView(this, data).apply {
+            setResizeMode(com.swordfish.libretrodroid.AspectRatioGLSurfaceView.RESIZE_MODE_FILL)
+        }
+        lifecycle.addObserver(retroView)
+
+        val root = FrameLayout(this)
+        root.addView(retroView, FrameLayout.LayoutParams(-1, -1))
+        touchView = TouchControlsView(this) { port, retroId, pressed ->
+            val key = when (retroId) {
+                0 -> KeyEvent.KEYCODE_BUTTON_A       // RetroPad B (A/B are inverted by frontend)
+                8 -> KeyEvent.KEYCODE_BUTTON_B       // RetroPad A
+                9 -> KeyEvent.KEYCODE_BUTTON_Y       // RetroPad X
+                3 -> KeyEvent.KEYCODE_BUTTON_START
+                4 -> KeyEvent.KEYCODE_DPAD_UP
+                5 -> KeyEvent.KEYCODE_DPAD_DOWN
+                6 -> KeyEvent.KEYCODE_DPAD_LEFT
+                7 -> KeyEvent.KEYCODE_DPAD_RIGHT
+                10 -> KeyEvent.KEYCODE_BUTTON_L1
+                11 -> KeyEvent.KEYCODE_BUTTON_R1
+                else -> return@TouchControlsView
+            }
+            retroView.sendKeyEvent(if (pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, key, port)
+        }
+        root.addView(touchView, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
+    }
+
+    private fun copyRomToPrivateStorage(uri: Uri): File {
+        val dir = File(filesDir, "roms").apply { mkdirs() }
+        val name = (uri.lastPathSegment ?: "game.sfc").substringAfterLast('/').substringAfterLast(':')
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val target = File(dir, if (name.endsWith(".sfc", true) || name.endsWith(".smc", true)) name else "rock-n-roll-racing.sfc")
+        contentResolver.openInputStream(uri).use { input ->
+            requireNotNull(input) { "Файл недоступен" }
+            target.outputStream().use { output -> input.copyTo(output) }
+        }
+        require(target.length() > 0L) { "ROM пустой" }
+        return target
+    }
+
+    override fun onPause() {
+        if (::touchView.isInitialized) touchView.releaseAll()
+        super.onPause()
+    }
+
+    @Deprecated("Use the in-game pause menu")
+    override fun onBackPressed() {
+        AlertDialog.Builder(this)
+            .setTitle("Пауза")
+            .setItems(arrayOf("Продолжить", "Выйти в меню")) { _, which ->
+                if (which == 1) finish()
+            }
+            .show()
+    }
+}
