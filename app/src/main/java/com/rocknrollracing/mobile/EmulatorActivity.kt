@@ -17,6 +17,8 @@ import java.io.File
 class EmulatorActivity : AppCompatActivity() {
     private lateinit var retroView: GLRetroView
     private val touchViews = mutableListOf<TouchControlsView>()
+    private var lan: LanNetplay? = null
+    private var localPort = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,16 +27,9 @@ class EmulatorActivity : AppCompatActivity() {
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 
         val uri = intent.data ?: intent.getStringExtra("rom_uri")?.let(Uri::parse)
-        if (uri == null) {
-            Toast.makeText(this, "Сначала выбери ROM", Toast.LENGTH_LONG).show()
-            finish()
-            return
-        }
-
+        if (uri == null) { Toast.makeText(this, "Сначала выбери ROM", Toast.LENGTH_LONG).show(); finish(); return }
         val romFile = try { copyRomToPrivateStorage(uri) } catch (e: Exception) {
-            Toast.makeText(this, "Не удалось открыть ROM: ${e.message}", Toast.LENGTH_LONG).show()
-            finish()
-            return
+            Toast.makeText(this, "Не удалось открыть ROM: ${e.message}", Toast.LENGTH_LONG).show(); finish(); return
         }
         val saveDir = File(filesDir, "saves").apply { mkdirs() }
         val data = GLRetroViewData(this).apply {
@@ -47,20 +42,28 @@ class EmulatorActivity : AppCompatActivity() {
             preferLowLatencyAudio = true
             skipDuplicateFrames = true
         }
-
         retroView = GLRetroView(this, data).apply {
             setResizeMode(com.swordfish.libretrodroid.AspectRatioGLSurfaceView.RESIZE_MODE_FILL)
         }
         lifecycle.addObserver(retroView)
-
         val root = FrameLayout(this)
         root.addView(retroView, FrameLayout.LayoutParams(-1, -1))
+
+        val role = intent.getStringExtra("net_role")
+        if (role == "client") localPort = 1
+        if (role == "host" || role == "client") {
+            lan = LanNetplay(role == "host", intent.getStringExtra("host_ip"), ::applyRemoteInput) {
+                Toast.makeText(this, it, Toast.LENGTH_SHORT).show()
+            }.also { it.start() }
+        }
+
         val twoPlayers = getSharedPreferences("rnr", MODE_PRIVATE).getInt("players", 1) == 2
-        if (twoPlayers) {
+        if (role == "host" || role == "client" || twoPlayers) {
+            val half = resources.displayMetrics.widthPixels / 2
             val left = TouchControlsView(this, 0, ::sendRetroButton)
             val right = TouchControlsView(this, 1, ::sendRetroButton)
-            root.addView(left, FrameLayout.LayoutParams(0, -1, Gravity.START).apply { width = resources.displayMetrics.widthPixels / 2 })
-            root.addView(right, FrameLayout.LayoutParams(resources.displayMetrics.widthPixels / 2, -1, Gravity.END))
+            root.addView(left, FrameLayout.LayoutParams(half, -1, Gravity.START))
+            root.addView(right, FrameLayout.LayoutParams(half, -1, Gravity.END))
             touchViews.add(left); touchViews.add(right)
         } else {
             val controls = TouchControlsView(this, 0, ::sendRetroButton)
@@ -71,6 +74,14 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     private fun sendRetroButton(port: Int, retroId: Int, pressed: Boolean) {
+        if (lan != null) {
+            if (port != localPort) return
+            lan?.send(retroId, pressed)
+            applyRemoteInput(localPort, retroId, pressed)
+        } else applyRemoteInput(port, retroId, pressed)
+    }
+
+    private fun applyRemoteInput(port: Int, retroId: Int, pressed: Boolean) {
         val key = when (retroId) {
             0 -> KeyEvent.KEYCODE_BUTTON_A
             8 -> KeyEvent.KEYCODE_BUTTON_B
@@ -102,16 +113,13 @@ class EmulatorActivity : AppCompatActivity() {
 
     override fun onPause() {
         touchViews.forEach { it.releaseAll() }
+        lan?.close(); lan = null
         super.onPause()
     }
 
     @Deprecated("Use the in-game pause menu")
     override fun onBackPressed() {
-        AlertDialog.Builder(this)
-            .setTitle("Пауза")
-            .setItems(arrayOf("Продолжить", "Выйти в меню")) { _, which ->
-                if (which == 1) finish()
-            }
-            .show()
+        AlertDialog.Builder(this).setTitle("Пауза")
+            .setItems(arrayOf("Продолжить", "Выйти в меню")) { _, which -> if (which == 1) finish() }.show()
     }
 }
