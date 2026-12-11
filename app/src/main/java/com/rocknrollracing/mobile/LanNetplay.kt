@@ -31,7 +31,7 @@ class LanNetplay(
             try {
                 val receiver = DatagramSocket(if (host) PORT else 0)
                 receiveSocket = receiver
-                sendSocket = DatagramSocket()
+                sendSocket = receiver
                 post(if (host) "Ожидание соперника • UDP $PORT" else "Подключение к $hostAddress")
                 val buffer = ByteArray(64)
                 while (running.get()) {
