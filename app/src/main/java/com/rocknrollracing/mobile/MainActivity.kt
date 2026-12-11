@@ -87,7 +87,7 @@ class MainActivity : Activity() {
     }
 
     private fun askHostAddress() {
-        val input = EditText(this).apply { hint = "IP ведущего, например 192.168.1.10"; singleLine = true }
+        val input = EditText(this).apply { hint = "IP ведущего, например 192.168.1.10"; setSingleLine(true) }
         AlertDialog.Builder(this).setTitle("Подключиться к матчу").setView(input)
             .setPositiveButton("Подключить") { _, _ ->
                 val ip = input.text.toString().trim()
