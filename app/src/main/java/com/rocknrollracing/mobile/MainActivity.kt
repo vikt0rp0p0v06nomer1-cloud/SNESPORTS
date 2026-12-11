@@ -96,7 +96,48 @@ class MainActivity : Activity() {
             }.setNegativeButton("Отмена", null).show()
     }
 
-    private fun launchGame(role: String?, ip: String?) {
+
+    private fun showBluetoothOptions() {
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        if (adapter == null) {
+            Toast.makeText(this, "На устройстве нет Bluetooth", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), requestBt)
+            return
+        }
+        AlertDialog.Builder(this).setTitle("Игра по Bluetooth")
+            .setItems(arrayOf("Создать матч", "Подключиться к сопряжённому устройству")) { _, which ->
+                if (which == 0) {
+                    val name = try { adapter.name ?: "Android" } catch (_: SecurityException) { "Android" }
+                    AlertDialog.Builder(this).setTitle("Bluetooth-сервер")
+                        .setMessage("Устройство: $name\\nСначала сопряги телефоны в системных настройках Bluetooth.")
+                        .setPositiveButton("Запустить") { _, _ -> launchGame("bt_host", null) }
+                        .setNegativeButton("Отмена", null).show()
+                } else {
+                    val paired = try { adapter.bondedDevices.toList() } catch (_: SecurityException) { emptyList() }
+                    if (paired.isEmpty()) {
+                        Toast.makeText(this, "Сначала сопряги второй телефон в настройках Bluetooth", Toast.LENGTH_LONG).show()
+                    } else {
+                        val labels = paired.map { "${it.name ?: "Устройство"} • ${it.address}" }.toTypedArray()
+                        AlertDialog.Builder(this).setTitle("Выбери сопряжённое устройство")
+                            .setItems(labels) { _, index -> launchGame("bt_client", paired[index].address) }
+                            .setNegativeButton("Отмена", null).show()
+                    }
+                }
+            }.setNegativeButton("Отмена", null).show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == requestBt) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) showBluetoothOptions()
+            else Toast.makeText(this, "Для Bluetooth нужен доступ к подключённым устройствам", Toast.LENGTH_LONG).show()
+        }
+    }
+\n    private fun launchGame(role: String?, ip: String?) {
         val uri = romUri
         if (uri == null) {
             Toast.makeText(this, "Сначала выбери свой ROM Rock ’N Roll Racing", Toast.LENGTH_LONG).show()
@@ -104,7 +145,7 @@ class MainActivity : Activity() {
         }
         val intent = Intent(this, EmulatorActivity::class.java).putExtra("rom_uri", uri.toString())
         if (role != null) intent.putExtra("net_role", role)
-        if (ip != null) intent.putExtra("host_ip", ip)
+        if (ip != null) {\n            if (role == "bt_client") intent.putExtra("bt_address", ip) else intent.putExtra("host_ip", ip)\n        }
         startActivity(intent)
     }
 
